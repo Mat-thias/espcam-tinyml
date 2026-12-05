@@ -1,0 +1,14 @@
+# Images grabbed with tools/capture.py (personal test shots, can be large)
+captures/
+
+# PlatformIO build output (also ignored per lab)
+.pio/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+*.swp
+.DS_Store

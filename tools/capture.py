@@ -26,6 +26,9 @@ import zlib
 import serial
 
 
+BUADRATE = 921600
+
+
 def write_png(path, width, height, pixels, channels=1):
     """Write an 8-bit grayscale (channels=1) or RGB (channels=3) PNG, stdlib only."""
     stride = width * channels
@@ -64,7 +67,7 @@ def upscale(pixels, width, height, k, channels=1):
     return bytes(out)
 
 
-def grab(ser, timeout=5.0):
+def grab(ser, timeout=10.0):
     ser.reset_input_buffer()
     ser.write(b"c")
     deadline = time.time() + timeout
@@ -87,23 +90,71 @@ def grab(ser, timeout=5.0):
             return w, h, fmt, data
         if line.startswith(b"ERR"):
             raise IOError(line.decode().strip())
+        if line.strip():
+            # Any other text from the board (e.g. the model's score): show it.
+            print(line.decode(errors="replace").rstrip())
     raise TimeoutError("no image from board - is the firmware running (IO0 not grounded, RST pressed)?")
+
+
+def show_on_screen(w, h, fmt, data):
+    import numpy as np
+    import cv2
+
+    if fmt == "rgb565":
+        pixels = rgb565_to_rgb888(data)                    # we already have this function
+        img = np.frombuffer(pixels, np.uint8).reshape(h, w, 3)
+        img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)         # OpenCV wants blue-green-red order
+    else:
+        img = np.frombuffer(data, np.uint8).reshape(h, w)  # grayscale: 1 byte per pixel
+
+    big = cv2.resize(img, (w * 4, h * 4), interpolation=cv2.INTER_NEAREST)  # 96 -> 384 px
+    cv2.imshow("ESP32-CAM", big)
+    return cv2.waitKey(1)                                  # lets the window draw; returns a key
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-p", "--port", default="/dev/ttyUSB0")
     ap.add_argument("-n", "--count", type=int, default=1, help="number of images")
-    ap.add_argument("-i", "--interval", type=float, default=1.0, help="seconds between images")
-    ap.add_argument("-o", "--outdir", default="captures")
+    ap.add_argument("-i", "--interval", type=float, default=1.0, help="seconds between images, if interval = 0 then you are streaming")
+    out_group = ap.add_mutually_exclusive_group()
+    out_group.add_argument("-o", "--outdir", default="captures")
+    out_group.add_argument("-screen", action="store_true", help="show images on screen instead of saving them")
     ap.add_argument("--scale", type=int, default=0, help="also save an enlarged copy (e.g. 4)")
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
     ser = serial.Serial()
-    ser.port, ser.baudrate, ser.timeout = args.port, 115200, 2
+    ser.port, ser.baudrate, ser.timeout = args.port, BUADRATE, 2
     ser.dtr = ser.rts = False  # don't let the adapter touch the reset lines
     ser.open()
+
+    if args.screen:
+        i = 0
+        start_time = time.time()
+        grab_time = 0
+        show_time = 0
+        print("Streaming... press q in the window to stop")
+        while True:
+            start_time_ = time.time()
+            w, h, fmt, data = grab(ser)
+            grab_time += time.time() - start_time_
+            i += 1
+            start_time_ = time.time()
+            key = show_on_screen(w, h, fmt, data)
+            show_time += time.time() - start_time_
+
+            if key == ord("q"):
+                break
+            time.sleep(args.interval)
+            if time.time() - start_time > 10:
+                fps = i / (time.time() - start_time)
+                total_time = grab_time + show_time
+                print(f"FPS: {fps:.1f}")
+                print(f"Total time: {total_time:.2f}s, Grab time_perc: {grab_time/total_time*100:.2f}%, Show time: {show_time/total_time*100:.2f}%")
+                i = grab_time = show_time = 0
+                start_time = time.time()
+        return
 
     for i in range(args.count):
         w, h, fmt, data = grab(ser)

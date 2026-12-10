@@ -32,6 +32,8 @@
 
 #define FLASH_LED_PIN    4
 
+#define BAUDRATE 921600
+
 static int passed = 0, failed = 0;
 
 static void check(const char *name, bool ok) {
@@ -110,7 +112,7 @@ static const char *formatName(pixformat_t f) {
 }
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(BAUDRATE);
   delay(500);
   Serial.println("\n\n===== ESP32-CAM board test =====");
 

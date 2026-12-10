@@ -14,6 +14,21 @@ Goal: prove that your ESP32-CAM, programmer, and computer all work **before** we
 
 Set the adapter's logic-level jumper to **3.3V**.
 
+## Setup: make `pio` available in the terminal
+
+Install the **PlatformIO IDE** extension in VS Code. It installs PlatformIO into
+`~/.platformio`, but does not put the `pio` command on your PATH, so a terminal says
+`Command 'pio' not found`. **Don't** `sudo apt install platformio` (old version). Instead, on Linux/macOS:
+
+```
+mkdir -p ~/.local/bin
+ln -s ~/.platformio/penv/bin/pio ~/.local/bin/pio
+ln -s ~/.platformio/penv/bin/platformio ~/.local/bin/platformio
+```
+
+Open a new terminal and check with `pio --version`. (On Windows, use the
+*PlatformIO Core CLI* terminal from the PlatformIO sidebar instead.)
+
 ## Flash → run cycle
 
 The FTDI adapter cannot reset the board by itself, so every upload is a little dance:

@@ -16,3 +16,6 @@ __pycache__/
 # Editors / OS
 *.swp
 .DS_Store
+
+# Full flash dumps of boards (restore with esptool write_flash 0x0 <file>)
+backups/
